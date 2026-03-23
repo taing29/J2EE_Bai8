@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<body>
+<div th:fragment="content">
+    <div class="container-fluid px-0">
+
+        <!-- ── TIÊU ĐỀ ── -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2 class="fw-bold"><i class="bi bi-box-seam me-2"></i>Danh sách sản phẩm</h2>
+            <a sec:authorize="hasAuthority('ADMIN')"
+               th:href="@{/products/add}" class="btn btn-success">
+                <i class="bi bi-plus-lg"></i> Thêm sản phẩm
+            </a>
+        </div>
+
+        <!-- ── FORM TÌM KIẾM + LỌC + SẮP XẾP ── -->
+        <form th:action="@{/products}" method="get" class="row g-2 mb-4 align-items-end">
+            <!-- Tìm kiếm theo tên -->
+            <div class="col-md-4">
+                <label class="form-label text-light">Tìm kiếm</label>
+                <div class="input-group">
+                    <span class="input-group-text bg-secondary border-secondary text-light">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text" name="keyword" class="form-control bg-dark text-light border-secondary"
+                           placeholder="Nhập tên sản phẩm..."
+                           th:value="${keyword}">
+                </div>
+            </div>
+
+            <!-- Lọc theo danh mục -->
+            <div class="col-md-3">
+                <label class="form-label text-light">Danh mục</label>
+                <select name="categoryId" class="form-select bg-dark text-light border-secondary">
+                    <option value="">-- Tất cả danh mục --</option>
+                    <option th:each="cat : ${categories}"
+                            th:value="${cat.id}"
+                            th:text="${cat.name}"
+                            th:selected="${cat.id == categoryId}">
+                    </option>
+                </select>
+            </div>
+
+            <!-- Sắp xếp -->
+            <div class="col-md-3">
+                <label class="form-label text-light">Sắp xếp</label>
+                <select name="sortBy" class="form-select bg-dark text-light border-secondary">
+                    <option value="id_asc" th:selected="${sortBy == 'id_asc'}">Mặc định</option>
+                    <option value="price_asc" th:selected="${sortBy == 'price_asc'}">Giá tăng dần ↑</option>
+                    <option value="price_desc" th:selected="${sortBy == 'price_desc'}">Giá giảm dần ↓</option>
+                </select>
+            </div>
+
+            <!-- Nút tìm -->
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">
+                    <i class="bi bi-funnel"></i> Lọc
+                </button>
+            </div>
+        </form>
+
+        <!-- ── KẾT QUẢ ── -->
+        <p class="text-secondary mb-2">
+            Tìm thấy <strong class="text-light" th:text="${totalItems}">0</strong> sản phẩm
+        </p>
+
+        <!-- ── BẢNG SẢN PHẨM ── -->
+        <div class="table-responsive">
+            <table class="table table-dark table-striped table-hover align-middle">
+                <thead class="table-secondary text-dark">
+                <tr>
+                    <th>#</th>
+                    <th>Hình ảnh</th>
+                    <th>Tên sản phẩm</th>
+                    <th>Danh mục</th>
+                    <th>Giá (VNĐ)</th>
+                    <th class="text-center">Hành động</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="product, stat : ${products}">
+                    <td th:text="${currentPage * 5 + stat.count}"></td>
+                    <td>
+                        <img th:if="${product.image != null}"
+                             th:src="${product.image}"
+                             width="60" height="60"
+                             class="rounded object-fit-cover"
+                             style="object-fit: cover;"
+                             alt="img"/>
+                        <span th:if="${product.image == null}"
+                              class="text-muted fst-italic">Không có ảnh</span>
+                    </td>
+                    <td th:text="${product.name}"></td>
+                    <td>
+                        <span class="badge bg-info text-dark"
+                              th:text="${product.category != null ? product.category.name : 'N/A'}"></span>
+                    </td>
+                    <td>
+                        <span class="fw-semibold text-warning"
+                              th:text="${#numbers.formatDecimal(product.price, 0, 'COMMA', 0, 'POINT') + ' đ'}"></span>
+                    </td>
+                    <td class="text-center">
+                        <!-- Thêm vào giỏ (USER và ADMIN) -->
+                        <form th:action="@{/products/cart/add/{id}(id=${product.id})}"
+                              method="post" class="d-inline">
+                            <input type="hidden" name="quantity" value="1"/>
+                            <button type="submit" class="btn btn-sm btn-outline-warning"
+                                    title="Thêm vào giỏ">
+                                <i class="bi bi-cart-plus"></i>
+                            </button>
+                        </form>
+
+                        <!-- Sửa (chỉ ADMIN) -->
+                        <a sec:authorize="hasAuthority('ADMIN')"
+                           th:href="@{/products/edit/{id}(id=${product.id})}"
+                           class="btn btn-sm btn-warning ms-1">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+
+                        <!-- Xóa (chỉ ADMIN) -->
+                        <button sec:authorize="hasAuthority('ADMIN')"
+                                type="button" class="btn btn-sm btn-danger ms-1"
+                                th:attr="data-id=${product.id}"
+                                onclick="deleteProduct(this)">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+
+                <tr th:if="${#lists.isEmpty(products)}">
+                    <td colspan="6" class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-1 d-block mb-2"></i>
+                        Không tìm thấy sản phẩm nào
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- ── PHÂN TRANG ── -->
+        <nav th:if="${totalPages > 1}" aria-label="Phân trang">
+            <ul class="pagination justify-content-center">
+                <!-- Previous -->
+                <li class="page-item" th:classappend="${currentPage == 0} ? 'disabled'">
+                    <a class="page-link bg-dark text-light border-secondary"
+                       th:href="@{/products(keyword=${keyword}, categoryId=${categoryId}, sortBy=${sortBy}, page=${currentPage - 1})}">
+                        <i class="bi bi-chevron-left"></i> Previous
+                    </a>
+                </li>
+
+                <!-- Số trang -->
+                <li th:each="i : ${#numbers.sequence(0, totalPages - 1)}"
+                    class="page-item"
+                    th:classappend="${i == currentPage} ? 'active'">
+                    <a class="page-link bg-dark text-light border-secondary"
+                       th:href="@{/products(keyword=${keyword}, categoryId=${categoryId}, sortBy=${sortBy}, page=${i})}"
+                       th:text="${i + 1}">1</a>
+                </li>
+
+                <!-- Next -->
+                <li class="page-item" th:classappend="${currentPage == totalPages - 1} ? 'disabled'">
+                    <a class="page-link bg-dark text-light border-secondary"
+                       th:href="@{/products(keyword=${keyword}, categoryId=${categoryId}, sortBy=${sortBy}, page=${currentPage + 1})}">
+                        Next <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+
+    </div>
+
+    <script>
+        function deleteProduct(btn) {
+            if (!confirm('Bạn có chắc muốn xóa sản phẩm này?')) return;
+            var id = btn.getAttribute('data-id');
+            fetch('/products/delete/' + id, {method: 'DELETE'})
+                .then(function (res) {
+                    if (res.ok) {
+                        btn.closest('tr').remove();
+                    } else {
+                        alert('Xóa thất bại! Status: ' + res.status);
+                    }
+                })
+                .catch(function (err) {
+                    alert('Lỗi: ' + err);
+                });
+        }
+    </script>
+</div>
+</body>
+</html>
